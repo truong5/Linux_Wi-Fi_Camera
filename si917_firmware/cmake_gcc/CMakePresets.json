@@ -1,38 +1,38 @@
 {
     "version": 6,
     "cmakeMinimumRequired": {
-      "major": 3,
-      "minor": 25,
-      "patch": 0
+        "major": 3,
+        "minor": 25,
+        "patch": 0
     },
     "configurePresets": [
-      {
-        "name": "project",
-        "displayName": "Configure si91x_ncp",
-        "generator": "Ninja Multi-Config",
-        "binaryDir": "${sourceDir}/build",
-        "toolchainFile": "${sourceDir}/toolchain.cmake",
-        "cacheVariables": {
-          "CMAKE_CONFIGURATION_TYPES": "base"
+        {
+            "name": "project",
+            "displayName": "Configure sl_si91x_ncp",
+            "generator": "Ninja Multi-Config",
+            "binaryDir": "${sourceDir}/build",
+            "toolchainFile": "${sourceDir}/toolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "base"
+            }
         }
-      }
     ],
     "buildPresets": [
-      {
-        "name": "default_config",
-        "displayName": "Build si91x_ncp",
-        "configurePreset": "project",
-        "configuration": "base",
-        "targets": ["si91x_ncp"]
-      }
+        {
+            "name": "default_config",
+            "displayName": "Build sl_si91x_ncp",
+            "configurePreset": "project",
+            "configuration": "base",
+            "targets": ["sl_si91x_ncp"]
+        }
     ],
     "workflowPresets": [
-      {
-        "name": "project",
-        "steps": [
-          {"type": "configure", "name": "project"},
-          {"type": "build", "name": "default_config"}
-        ]
-      }
+        {
+            "name": "project",
+            "steps": [
+                {"type": "configure", "name": "project"},
+                {"type": "build", "name": "default_config"}
+            ]
+        }
     ]
-  }
+}

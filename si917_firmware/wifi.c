@@ -3,8 +3,6 @@
 #include "sl_core.h"
 #include "serial_api/serial_api.h"
 #include "ioctl_t31.h"
-// #define SL_SI91X_FW_FALLBACK
-#include "sl_si91x_fw_fallback.h"
 
 //******************************************************************************
 //                                 DEFINES
@@ -340,7 +338,7 @@ sl_status_t wifi_connect_with_network_info(wifi_credential_t *credential, bool i
         memcpy(profile.config.ssid.value, credential->ssid, profile.config.ssid.length);
         // Set the security type in the profile
         if ( profile.config.security != credential->security) {
-            status = sl_wifi_clear_mfp_mode();
+            //status = sl_wifi_clear_mfp_mode();
             profile.config.security = (sl_wifi_security_t)credential->security;
             profile.config.credential_id = id;
         }

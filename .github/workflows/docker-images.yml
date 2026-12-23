@@ -1,1 +1,152 @@
-#build image chứa toolchain/SDK, đẩy lên GH.
+name: Docker Images CI
+
+on:
+  push:
+    branches:
+      - master
+      - setup_docker_env
+    paths:
+      - "ci/docker/**"
+      - "pkg.slt"
+      - "pkg.lock"
+      - "kernel/**"
+      - ".github/workflows/docker-images.yml"
+
+  pull_request:
+    paths:
+      - "ci/docker/**"
+      - "pkg.slt"
+      - "pkg.lock"
+      - "kernel/**"
+      - ".github/workflows/docker-images.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-linux-image:
+    name: Build Linux ARM64 Image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    env:
+      IMAGE_NAME: ghcr.io/truong5/linux-wifi-camera-linux
+      KERNEL_RELEASE_TAG: kernel-rpi-6.18.65
+      KERNEL_ARCHIVE_NAME: rpi4-kernel-build-6.18.65.tar.gz
+      KERNEL_SHA256: ea8f9f1feafbeb3bf5a888f7f32a3a3621aeee185e421e6e1d15016b1e768028
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify runner architecture
+        run: |
+          uname -m
+          test "$(uname -m)" = "aarch64"
+
+      - name: Download kernel build archive
+        run: |
+          mkdir -p kernel
+
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${KERNEL_RELEASE_TAG}/${KERNEL_ARCHIVE_NAME}"
+
+          curl -fL --retry 3 "$URL" \
+            -o "kernel/${KERNEL_ARCHIVE_NAME}"
+
+      - name: Verify kernel archive checksum
+        run: |
+          echo "${KERNEL_SHA256}  kernel/${KERNEL_ARCHIVE_NAME}" \
+            | sha256sum -c -
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish Linux image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ci/docker/linux/Dockerfile
+          platforms: linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=linux
+          cache-to: type=gha,mode=max,scope=linux
+
+  build-firmware-image:
+    name: Build Firmware AMD64 Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    env:
+      IMAGE_NAME: ghcr.io/truong5/linux-wifi-camera-firmware
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify runner architecture
+        run: |
+          uname -m
+          test "$(uname -m)" = "x86_64"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish Firmware image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ci/docker/firmware/Dockerfile
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=firmware
+          cache-to: type=gha,mode=max,scope=firmware

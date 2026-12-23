@@ -41,7 +41,7 @@ DEFINE_CMD(CMD_ID_REG_NET_CONN_EVT) {
         // First element of data determines callback activated or deactivated
         if (CMD_CB_REGISTERED(cmd_data)) {
 
-            if (CMD_RET_OK == cmd_activate_callback(CMD_ID_, true)) {
+            if (CMD_RET_OK == cmd_activate_callback(CMD_ID_REG_NET_CONN_EVT, true)) {
                 serial_api_respone_st(CMD_RET_OK);
                 if (is_wifi_connected) {
                     LOG(WIFI_PREFIX " Current status: Connected");
@@ -53,7 +53,7 @@ DEFINE_CMD(CMD_ID_REG_NET_CONN_EVT) {
             }
         } else {
             // De-Activate cmd callback
-            cmd_activate_callback(CMD_ID_, false);
+            cmd_activate_callback(CMD_ID_REG_NET_CONN_EVT, false);
             if (CMD_RET_OK == cmd_activate_callback(CMD_ID_REG_NET_CONN_EVT, false))
                 serial_api_respone_st(CMD_RET_OK);
             else 
