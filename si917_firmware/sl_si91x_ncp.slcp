@@ -1,0 +1,94 @@
+# Silicon Labs Project Configuration Tools: slcp, v0, Component selection file.
+project_name: sl_si91x_ncp
+label: sl_si91x_ncp
+description: |
+  This application demonstrates how to use RTOS based combo application.
+category: example|peripheral
+package: platform_siwx91x_app
+quality: production
+readme:
+- path: readme.md
+source:
+- path: app.c
+include:
+- path: .
+  file_list:
+  - path: app.h
+sdk:
+  vendor: silabs
+  id: simplicity_sdk
+  version: 2025.12.0
+toolchain_settings:
+- value: -Wall -Werror
+  option: gcc_compiler_option
+component:
+- package: simplicity_sdk
+  vendor: silabs
+  id: brd4002a
+- package: simplicity_sdk
+  vendor: silabs
+  id: freertos
+- package: simplicity_sdk
+  vendor: silabs
+  id: freertos_heap_4
+- package: simplicity_sdk
+  vendor: silabs
+  id: sl_main
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: SIWG917M111MGTBA
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: basic_network_config_manager
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: brd4338a
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: mdns
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: netstack_silabs_lwip_port_freertos
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: network_manager
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: si91x_memory_default_config
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_sdio_secondary
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_sdio_secondary_peripheral
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_si91x_basic_buffers
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_si91x_memory_manager
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_si91x_network_dual_stack
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sl_si91x_socket
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: sleeptimer_si91x
+- package: wiseconnect3_sdk
+  vendor: silabs
+  id: syscalls
+define:
+- name: SLI_SI91X_EMPTY_PROJECT
+ui_hints:
+  highlight:
+  - path: readme.md
+    focus: true
+sdk_extension:
+- vendor: silabs
+  id: wiseconnect3_sdk
+  version: 4.0.0
+post_build:
+- path: sl_si91x_ncp.slpb
+  profile: wiseconnect_soc

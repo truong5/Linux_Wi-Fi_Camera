@@ -1,1 +1,192 @@
-#Identify thay đổi -> build từng phần
+name: Linux and Firmware CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - setup_docker_env
+
+  pull_request:
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KERNEL_RELEASE_TAG: kernel-rpi-6.18.65
+  KERNEL_ARCHIVE_NAME: rpi4-kernel-build-6.18.65.tar.gz
+  KERNEL_SHA256: ea8f9f1feafbeb3bf5a888f7f32a3a3621aeee185e421e6e1d15016b1e768028
+
+jobs:
+  build-linux:
+    name: Build Raspberry Pi Linux Components
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+
+    env:
+      DOCKER_IMAGE: si917-linux-build:ci
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify runner architecture
+        run: |
+          uname -m
+          test "$(uname -m)" = "aarch64"
+
+      - name: Download kernel build archive
+        run: |
+          mkdir -p kernel
+
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${KERNEL_RELEASE_TAG}/${KERNEL_ARCHIVE_NAME}"
+
+          curl -fL --retry 3 "$URL" \
+            -o "kernel/${KERNEL_ARCHIVE_NAME}"
+
+      - name: Verify kernel archive checksum
+        run: |
+          echo "${KERNEL_SHA256}  kernel/${KERNEL_ARCHIVE_NAME}" \
+            | sha256sum -c -
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Linux Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ci/docker/linux/Dockerfile
+          platforms: linux/arm64
+          load: true
+          tags: si917-linux-build:ci
+          cache-from: type=gha,scope=linux
+          cache-to: type=gha,mode=max,scope=linux
+
+      - name: Build Linux applications and driver
+        run: |
+          docker run --rm \
+            --platform linux/arm64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            "${DOCKER_IMAGE}" \
+            bash ci/scripts/linux/build_linux.sh
+
+      - name: Verify Linux build artifacts
+        run: |
+          docker run --rm \
+            --platform linux/arm64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            "${DOCKER_IMAGE}" \
+            bash -c '
+              set -Eeuo pipefail
+
+              ARTIFACTS=(
+                build/artifacts/generic_command/lib/libgeneric_command.so
+                build/artifacts/streaming/streaming
+                build/artifacts/dhcp/dhcp_client
+                build/artifacts/wifi_app/wifi_scan
+                build/artifacts/wifi_app/wifi_connect
+                build/artifacts/driver/si917.ko
+              )
+
+              for f in "${ARTIFACTS[@]}"; do
+                test -s "$f"
+                echo "===== $f ====="
+                file "$f"
+                file "$f" | grep -q "ARM aarch64"
+              done
+
+              echo "===== Driver vermagic ====="
+
+              VERMAGIC="$(modinfo -F vermagic build/artifacts/driver/si917.ko)"
+              echo "$VERMAGIC"
+
+              [[ "$VERMAGIC" == "6.18.65+rpt-rpi-v8"* ]]
+            '
+
+      - name: Upload Linux artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: si917-linux-arm64-${{ github.sha }}
+          path: build/artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+  build-firmware:
+    name: Build Si917 Firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    env:
+      DOCKER_IMAGE: si917-firmware:ci
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify runner architecture
+        run: |
+          uname -m
+          test "$(uname -m)" = "x86_64"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Firmware Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ci/docker/firmware/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: si917-firmware:ci
+          cache-from: type=gha,scope=firmware
+          cache-to: type=gha,mode=max,scope=firmware
+
+      - name: Build Si917 firmware
+        run: |
+          docker run --rm \
+            --platform linux/amd64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            "${DOCKER_IMAGE}" \
+            bash ci/scripts/firmware/build_firmware.sh \
+              /workspace/build/si917_staging
+
+      - name: Verify firmware artifacts
+        run: |
+          BUILD_DIR="build/si917_staging/cmake_gcc/build/base"
+
+          ARTIFACTS=(
+            sl_si91x_ncp.out
+            sl_si91x_ncp.bin
+            sl_si91x_ncp.hex
+            sl_si91x_ncp.s37
+            sl_si91x_ncp.rps
+            sl_si91x_ncp_isp.bin
+          )
+
+          for f in "${ARTIFACTS[@]}"; do
+            test -s "${BUILD_DIR}/${f}"
+            echo "===== ${f} ====="
+            file "${BUILD_DIR}/${f}"
+            ls -lh "${BUILD_DIR}/${f}"
+          done
+
+      - name: Upload firmware artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: si917-firmware-${{ github.sha }}
+          path: build/si917_staging/cmake_gcc/build/base/
+          retention-days: 7
+          if-no-files-found: warn

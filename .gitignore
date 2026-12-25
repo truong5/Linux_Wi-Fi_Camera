@@ -1,0 +1,35 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Build outputs
+build/
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.d
+Module.symvers
+modules.order
+
+# Generated Linux binaries
+app/streaming/streaming
+app/dhcp/dhcp_client
+app/wifi_app/wifi_scan
+app/wifi_app/wifi_connect
+
+# Kernel archive is downloaded from GitHub Release in CI
+kernel/*.tar.gz
+
+# Temporary files
+*.log
+*.swp
+*~
+
+# Local development
+.codex/
+# Silicon Labs generated/local configuration
+/autogen/
+/user.slconf
